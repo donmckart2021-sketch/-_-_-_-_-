@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="uk" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Віртуальна виставка «Простір без кордонів»</title>
+    <!-- Tailwind CSS для швидкого та надійного рендерингу стилів -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Підключення іконок Font Awesome для інклюзивних позначень -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Налаштування шрифту та базових безбар'єрних стилів */
+        body {
+            font-family: Arial, sans-serif !important;
+            transition: background-color 0.3s ease, color 0.3s ease, font-size 0.2s ease;
+        }
+
+        /* 3D Ефект прогулянки - Сцена */
+        .gallery-viewport {
+            perspective: 1200px;
+            overflow: hidden;
+        }
+
+        .gallery-container {
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* Елементи виставки у 3D просторі */
+        .exhibit-card {
+            transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+            backface-visibility: hidden;
+        }
+
+        /* Стан картини: у фокусі (перед відвідувачем) */
+        .exhibit-active {
+            transform: translate3d(0, 0, 0) rotateY(0deg);
+            opacity: 1;
+            z-index: 10;
+            pointer-events: auto;
+        }
+
+        /* Стан картини: зліва (минули її під час прогулянки) */
+        .exhibit-left {
+            transform: translate3d(-110%, 0, -300px) rotateY(45deg);
+            opacity: 0.4;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        /* Стан картини: справа (наступна в черзі прогулянки) */
+        .exhibit-right {
+            transform: translate3d(110%, 0, -300px) rotateY(-45deg);
+            opacity: 0.4;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        /* Решта картин приховані в глибині */
+        .exhibit-hidden {
+            transform: translate3d(0, 0, -800px);
+            opacity: 0;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Спеціальний контур фокусу для безбар'єрної навігації клавіатурою */
+        *:focus-visible {
+            outline: 5px solid #000000 !important;
+            outline-offset: 4px !important;
+        }
+    </style>
+</head>
+<body class="min-h-full flex flex-col bg-[#FDF6E2] text-black selection:bg-black selection:text-[#FDF6E2]" id="body-root">
+
+    <script>
+        // Дані про виставкові експонати (Експонат №1 видалено за запитом користувача)
+        const exhibitsData = [
+            {
+                id: 0,
+                author: "Дрозд Анастасія",
+                details: "12 років. ВПО з м. Торецьк, Донецька область (наразі проживає в Черкаській області). Учениця 6 класу ЧЗШ № 15.",
+                title: "«З Торецьком у серці»",
+                desc: "Творча робота передає любов до рідного міста Торецьк, яка живе в серці дівчинки навіть на відстані.",
+                driveUrl: "https://drive.google.com/file/d/1a-In9w39L5R75UlOWgkrLXwjcRM929rI/view?usp=sharing",
+                imgId: "1a-In9w39L5R75UlOWgkrLXwjcRM929rI",
+                themeColor: "from-blue-50 to-amber-100"
+            },
+            {
+                id: 1,
+                author: "Єгорова Юлія",
+                details: "13 років. ВПО з м. Бахмут, Донецька область (наразі проживає в м. Кременчук). Учениця 7 класу художнього відділення «Школи мистецтв Бахмутської МТГ». Живопис, гуаш.",
+                title: "«Світ у моїх долонях»",
+                desc: "Ментальна безбар'єрність, взаєморозуміння та підтримка починаються з кожного з нас. Беремо приклад з братів наших менших.",
+                driveUrl: "https://drive.google.com/file/d/1sp2AZ8MphfcqKgxnNaC8bjJzqVY9Dk6C/view?usp=sharing",
+                imgId: "1sp2AZ8MphfcqKgxnNaC8bjJzqVY9Dk6C",
+                themeColor: "from-green-50 to-yellow-100"
+            },
+            {
+                id: 2,
+                author: "Кагітіна Софія",
+                details: "14 років. Вугледарська міська бібліотека для дітей, Донецька область. ВПО, наразі проживає у м. Кривий Ріг.",
+                title: "«Рівні у мріях, вільні у діях»",
+                desc: "Опис від авторки: 'Незалежно від того, хто поруч зі мною на майданчику чи в класі – людина в кріслі колісному чи дитина з аутизмом, головне правило для мене – бути максимально щирою: це допоможе мені знайти потрібні слова і порозумітися.'",
+                driveUrl: "https://drive.google.com/file/d/1OiXh0cEoDFux2EomJ8TJZbvI_EoJn1VP/view?usp=sharing",
+                imgId: "1OiXh0cEoDFux2EomJ8TJZbvI_EoJn1VP",
+                themeColor: "from-purple-50 to-pink-100"
+            },
+            {
+                id: 3,
+                author: "Кичанова Ангеліна",
+                details: "13 років. ВПО з м. Бахмут, Донецька область (наразі проживає в м. Дніпро). Учениця 7 класу художнього відділення «Школи мистецтв Бахмутської МТГ». Живопис, гуаш.",
+                title: "«Світ у моїх долонях» (Турбота про військових)",
+                desc: "Опис від авторки: 'Коли з війни повертаються додому військові, вони потребують нашої уваги, підтримки їх ментального здоров'я. Дуже важливо для кожного з нас слухати і чути їх!!!'",
+                driveUrl: "https://drive.google.com/file/d/1M_hgVLjXwgHQyP5gpIiKJM3SzPBSpDWo/view?usp=sharing",
+                imgId: "1M_hgVLjXwgHQyP5gpIiKJM3SzPBSpDWo",
+                themeColor: "from-blue-50 to-sky-100"
+            },
+            {
+                id: 4,
+                author: "Клініна Марія",
+                details: "51 рік. ВПО з м. Торецьк, Донецька область (наразі проживає в Харківській області). Фахівець-консультант КУ «Інклюзивно-ресурсний центр» Торецької МВЦА.",
+                title: "«Свобода руху – свобода жити»",
+                desc: "Архітектура турботи – це коли місто не створює перешкод. Це простір, де рішення змивають обмеження, повертаючи кожному гідність, свободу руху та рівні можливості. У центрі кадру – люди з різними потребами, що вільно взаємодіють із простором.",
+                driveUrl: "https://drive.google.com/file/d/1UsBRVH_YnxqNq9XE9gWOgiwGV5uB2cPL/view?usp=sharing",
+                imgId: "1UsBRVH_YnxqNq9XE9gWOgiwGV5uB2cPL",
+                themeColor: "from-teal-50 to-amber-100"
+            },
+            {
+                id: 5,
+                author: "Копаницька Катерина",
+                details: "5 років. Сіверська ТГ, Донецька область. ВПО (наразі проживає в Полтавській області). Вихованка онлайн простору «Пізнайки».",
+                title: "«Світ без меж»",
+                desc: "Малюнок сповнений дитячої щирості та бачення світу, у якому немає жодних перешкод для розвитку та дружби.",
+                driveUrl: "https://drive.google.com/file/d/1wwH-FJd6exUCnDrwb-kiTh5ai2sKTZCa/view?usp=sharing",
+                imgId: "1wwH-FJd6exUCnDrwb-kiTh5ai2sKTZCa",
+                themeColor: "from-orange-50 to-yellow-100"
+            },
+            {
+                id: 6,
+                author: "Ніфталієва Софія",
+                details: "12 років. ВПО з м. Бахмут, Донецька область (наразі проживає в м. Дніпро). Учениця 6 класу художнього відділення «Школи мистецтв Бахмутської МТГ». Живопис, гуаш.",
+                title: "«Рівні у мріях, вільні у діях»",
+                desc: "Учениця демонструє, що наші міста та будинки повинні бути пристосовані для людей з різними можливостями та життєвими ситуаціями.",
+                driveUrl: "https://drive.google.com/file/d/1NvywrdyBWF80t9d3D3v-ApKLl0GS-Kgj/view?usp=sharing",
+                imgId: "1NvywrdyBWF80t9d3D3v-ApKLl0GS-Kgj",
+                themeColor: "from-red-50 to-amber-100"
+            },
+            {
+                id: 7,
+                author: "Танцювальний колектив «Дорослі дівчата»",
+                details: "Донецька область (с. Вільне, Вільненський СБК Хлібодарівської громади) та Полтавська область (Кошманівський СБК Машівської громади). Авторка тексту – Світлана Фоменко.",
+                title: "Відеокомпозиція «Дорослі дівчата»",
+                desc: "Прекрасний спільний виступ, що демонструє єднання громад Донеччини та Полтавщини крізь танець та творчість.",
+                driveUrl: "https://drive.google.com/file/d/1UtizuShVrJd4M7td3Na3zfvZVLb5al33/view?usp=drivesdk",
+                imgId: "1UtizuShVrJd4M7td3Na3zfvZVLb5al33",
+                isVideo: true,
+                themeColor: "from-emerald-50 to-teal-100"
+            },
+            {
+                id: 8,
+                author: "Годлов Олександр",
+                details: "6 років. Сіверська ТГ, Донецька область. ВПО (наразі проживає у Дніпропетровській області). Вихованець онлайн простору «Пізнайки».",
+                title: "«Безбар’єрність починається з доброти»",
+                desc: "Тепла робота наймолодшого учасника, що вчить помічати інших, ділитися теплом та допомагати.",
+                driveUrl: "https://drive.google.com/file/d/1canhyYI0vuXGG7hxJ65TdtOAewBIXA90/view?usp=sharing",
+                imgId: "1canhyYI0vuXGG7hxJ65TdtOAewBIXA90",
+                themeColor: "from-yellow-50 to-orange-100"
+            },
+            {
+                id: 9,
+                author: "Кудінова Аміна",
+                details: "12 років. ВПО з м. Торецьк, Донецька область (наразі проживає у Дніпропетровській області). Будинок народних традицій смт Щербинівка.",
+                title: "«Безбар'єрність – це коли мы підтримуємо тих, кому складно»",
+                desc: "Малюнок символізує підтримку, доброту та рівність між людьми. Авторка показала, що безбар’єрність – це про людяність, допомогу та дружбу.",
+                driveUrl: "https://drive.google.com/file/d/1cnOQa_z_L8AGF3lh4XqpMu81Ym-4-Mke/view?usp=sharing",
+                imgId: "1cnOQa_z_L8AGF3lh4XqpMu81Ym-4-Mke",
+                themeColor: "from-indigo-50 to-cyan-100"
+            },
+            {
+                id: 10,
+                author: "Шевцова Злата",
+                details: "9 років. ВПО з Вугледарської ТГ, Донецька область (наразі проживає в Житомирській області). Учениця 3 класу ліцею № 34, вихованка Вугледарського міського центру культури.",
+                title: "«Матінко Берегиня»",
+                desc: "Національний образ Берегині як символу захисту, миру та збереження життєвої гармонії без обмежень.",
+                driveUrl: "https://drive.google.com/file/d/1o8ShX6-VCghCryTbSPy_s0kEvm3hEiap/view?usp=sharing",
+                imgId: "1o8ShX6-VCghCryTbSPy_s0kEvm3hEiap",
+                themeColor: "from-rose-50 to-yellow-100"
+            }
+        ];
+
+        let currentIndex = 0;
+        let is3DMode = true;
+        let currentTheme = 'warm'; // збереження поточної теми ('warm', 'high', 'dark')
+    </script>
+
+    <!-- Панель безбар'єрності (Верхня фіксована панель швидкого доступу) -->
+    <header class="bg-black text-[#FDF6E2] py-6 px-6 sticky top-0 z-50 shadow-lg border-b-4 border-double border-white" role="banner">
+        <div class="max-w-7xl mx-auto flex flex-col justify-center items-center gap-6 text-center">
+            <!-- Назва виставки вирівняна по центру -->
+            <div class="text-center w-full">
+                <h1 class="text-2xl md:text-4xl font-extrabold tracking-wide uppercase flex flex-col md:flex-row items-center justify-center gap-2">
+                    <span><i class="fa-solid fa-universal-access text-yellow-400"></i></span>
+                    <span>Простір без кордонів</span>
+                </h1>
+                <p class="text-sm md:text-base font-bold tracking-wider mt-2 text-gray-300">
+                    Тиждень безбар'єрності • Донецький обласний навчально-методичний центр культури
+                </p>
+            </div>
+
+            <!-- Інструменти інклюзивності -->
+            <div class="flex flex-wrap items-center justify-center gap-4 text-black" aria-label="Панель доступності">
+                <!-- Розмір тексту -->
+                <div class="bg-white rounded-lg p-1.5 flex items-center gap-1 shadow-inner">
+                    <span class="text-xs px-2 font-bold uppercase text-gray-600">Шрифт:</span>
+                    <button onclick="changeFontSize('normal')" class="px-3 py-1 bg-gray-200 hover:bg-black hover:text-white rounded text-sm font-bold" title="Звичайний шрифт">А</button>
+                    <button onclick="changeFontSize('large')" class="px-3 py-1 bg-gray-300 hover:bg-black hover:text-white rounded text-base font-bold" title="Великий шрифт">А+</button>
+                    <button onclick="changeFontSize('xlarge')" class="px-3 py-1 bg-yellow-400 hover:bg-black hover:text-white rounded text-lg font-black" title="Надвеликий шрифт">А++</button>
+                </div>
+
+                <!-- Режим контрастності -->
+                <div class="bg-white rounded-lg p-1.5 flex items-center gap-1 shadow-inner">
+                    <span class="text-xs px-2 font-bold uppercase text-gray-600">Тема:</span>
+                    <button onclick="applyContrast('warm')" class="px-2 py-1 bg-[#FDF6E2] border border-black rounded text-xs font-bold" title="Приглушений теплий жовтий">Жовта</button>
+                    <button onclick="applyContrast('high')" class="px-2 py-1 bg-yellow-300 border-2 border-black rounded text-xs font-black" title="Ультраконтрастна чорно-жовта">Контраст</button>
+                    <button onclick="applyContrast('dark')" class="px-2 py-1 bg-zinc-900 text-white border border-white rounded text-xs font-bold" title="Світло на темному">Темна</button>
+                </div>
+
+                <!-- Зміна режиму відображення виставки -->
+                <button onclick="toggleExhibitionMode()" id="view-mode-btn" class="px-4 py-2 bg-yellow-400 text-black hover:bg-yellow-300 font-extrabold rounded-lg shadow-md flex items-center gap-2 border-2 border-black transition-colors">
+                    <i class="fa-solid fa-list-ul"></i> <span>Список (Каталог)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Головна зона контенту -->
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 py-6 md:py-10 flex flex-col justify-between" role="main">
+        
+        <!-- Розділ 1: Привітання та вступна частина виставки -->
+        <section id="intro-section" class="mb-10 bg-white text-black border-4 border-black p-6 md:p-10 rounded-2xl shadow-xl relative overflow-hidden" aria-labelledby="intro-heading">
+            <!-- Символічний безбар'єрний декор -->
+            <div class="absolute -right-10 -top-10 w-40 h-40 bg-yellow-100 rounded-full opacity-50 pointer-events-none"></div>
+            
+            <!-- Назва виставки вирівняна по центру -->
+            <h2 id="intro-heading" class="text-3xl md:text-5xl font-black mb-4 uppercase tracking-tight text-center">
+                «Простір без кордонів»
+            </h2>
+            <div id="intro-slogan" class="text-xl md:text-2xl font-black border-y-4 md:border-y-0 md:border-l-8 border-black pl-4 py-2 my-4 bg-yellow-50 text-center text-black">
+                Кожна людина потребує безбар’єрних рішень упродовж життя
+            </div>
+            
+            <div class="text-lg md:text-xl space-y-4 leading-relaxed mt-6">
+                <p>
+                    Ласкаво просимо на інтерактивну виставку <strong>«Простір без кордонів»</strong>, організовану Донецьким обласним навчально-методичним центром культури до Тижня безбар’єрності.
+                </p>
+                <p>
+                    Ця подія відбувається за підтримки <strong>Донецької облдержадміністрації</strong> та <strong>управління культури і туризму Донецької облдержадміністрації</strong>. Наш проєкт покликаний продемонструвати, що справжнє мистецтво, спілкування та творчість не мають меж.
+                </p>
+                <p>
+                    Інтерактивний формат виставки дозволяє кожному відвідувачу не просто бути спостерігачем, а стати активним учасником створення інклюзивного середовища, де панують рівність, взаємоповага та взаєморозуміння. Свідченням цього є художні роботи наших юних та дорослих митців, які яскраво ілюструють головне гасло нашої спільноти: <strong class="bg-yellow-200 px-1 text-black">«Рівні у мріях, вільні у діях!»</strong>.
+                </p>
+                <p class="font-bold text-center pt-2">
+                    Запрошуємо вас до спільного дослідження простору, де кожен відчуває себе впевнено та вільно.
+                </p>
+            </div>
+        </section>
+
+        <!-- РЕЖИМ 1: Віртуальна 3D-зала (Прогулянка) -->
+        <section id="exhibition-3d-view" class="flex flex-col gap-8">
+            <div id="walk-info-banner" class="bg-black/5 text-black p-4 rounded-xl flex flex-wrap justify-between items-center gap-4 border border-black/10">
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-4 h-4 bg-yellow-500 rounded-full animate-ping"></span>
+                    <span class="text-base font-black uppercase">Режим прогулянки залою</span>
+                </div>
+                <div class="text-sm md:text-base font-bold">
+                    <i class="fa-solid fa-keyboard mr-2"></i> Навігація: Використовуйте кнопки <kbd class="bg-white text-black px-2 py-0.5 border border-black rounded shadow-sm">← Ліворуч</kbd> та <kbd class="bg-white text-black px-2 py-0.5 border border-black rounded shadow-sm">Праворуч →</kbd> на клавіатурі
+                </div>
+            </div>
+
+            <!-- Візуальний 3D Подіум для виставки -->
+            <div class="gallery-viewport relative w-full h-[380px] md:h-[500px] bg-[#EFE6C9] rounded-2xl border-4 border-black shadow-inner flex items-center justify-center">
+                <!-- Підлога галереї в перспективі -->
+                <div class="absolute bottom-0 left-0 right-0 h-1/4 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
+                
+                <!-- Контейнер для карток робіт -->
+                <div id="gallery-container" class="relative w-full h-full flex items-center justify-center">
+                    <!-- Картки генеруються та динамічно вставляються за допомогою JS -->
+                </div>
+
+                <!-- Елементи керування навігацією прогулянки -->
+                <button onclick="walkBackwards()" class="absolute left-4 z-40 bg-black text-[#FDF6E2] w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center border-4 border-white hover:bg-yellow-400 hover:text-black transition-all shadow-2xl" aria-label="Попередня картина / Крок назад">
+                    <i class="fa-solid fa-arrow-left text-2xl"></i>
+                </button>
+                <button onclick="walkForwards()" class="absolute right-4 z-40 bg-black text-[#FDF6E2] w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center border-4 border-white hover:bg-yellow-400 hover:text-black transition-all shadow-2xl" aria-label="Наступна картина / Крок вперед">
+                    <i class="fa-solid fa-arrow-right text-2xl"></i>
+                </button>
+            </div>
+
+            <!-- Інформаційна панель поточного експонату -->
+            <div id="exhibit-details-panel" class="bg-white text-black border-4 border-black p-6 md:p-8 rounded-2xl shadow-xl transition-all duration-300">
+                <!-- Вміст генерується динамічно -->
+            </div>
+        </section>
+
+        <!-- РЕЖИМ 2: Спрощений безбар'єрний каталог (Список) -->
+        <section id="exhibition-list-view" class="hidden flex flex-col gap-8">
+            <div id="list-info-banner" class="bg-black/5 text-black p-4 rounded-xl flex items-center justify-between border border-black/10">
+                <span class="text-base font-black uppercase"><i class="fa-solid fa-list-ul mr-2"></i> Режим лінійного списку робіт</span>
+                <span class="text-sm font-bold">Всі роботи у зручному форматі для зчитувачів екрану</span>
+            </div>
+
+            <div class="space-y-12" id="catalog-list-container">
+                <!-- Роботи списком рендеряться сюди -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Спільний підвал сайту -->
+    <footer class="bg-black text-[#FDF6E2] text-center py-8 px-6 mt-12 border-t-4 border-double border-white" role="contentinfo">
+        <div class="max-w-7xl mx-auto space-y-4">
+            <p class="text-lg md:text-xl font-black">
+                Культурно-мистецька акція «Простір без кордонів»
+            </p>
+            <p class="text-sm text-gray-300">
+                Організатор: Донецький обласний навчально-методичний центр культури • За сприяння Донецької ОДА
+            </p>
+            <p class="text-xs text-gray-400">
+                Розроблено за стандартами доступності WCAG 2.1. Шрифт Arial, адаптовані контрастні рівні для комфорту кожного відвідувача.
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // Ініціалізація виставки при завантаженні сторінки
+        window.onload = function() {
+            render3DGallery();
+            renderCatalogList();
+            updateActiveDetails();
+            
+            // Навігація клавішами
+            document.addEventListener('keydown', function(event) {
+                if (is3DMode) {
+                    if (event.key === 'ArrowLeft') {
+                        walkBackwards();
+                    } else if (event.key === 'ArrowRight') {
+                        walkForwards();
+                    }
+                }
+            });
+        };
+
+        // Функція для перемикання режимів відображення виставки (3D або Каталог)
+        function toggleExhibitionMode() {
+            is3DMode = !is3DMode;
+            const view3D = document.getElementById('exhibition-3d-view');
+            const viewList = document.getElementById('exhibition-list-view');
+            const btn = document.getElementById('view-mode-btn');
+
+            if (is3DMode) {
+                view3D.classList.remove('hidden');
+                viewList.classList.add('hidden');
+                btn.innerHTML = `<i class="fa-solid fa-list-ul"></i> <span>Список (Каталог)</span>`;
+                document.getElementById('gallery-container').focus();
+            } else {
+                view3D.classList.add('hidden');
+                viewList.classList.remove('hidden');
+                btn.innerHTML = `<i class="fa-solid fa-cube"></i> <span>Прогулянка залою</span>`;
+            }
+            // Повторно застосовуємо поточну тему для новостворених або змінених елементів списку
+            applyContrast(currentTheme);
+        }
+
+        // Крок вперед по галереї
+        function walkForwards() {
+            if (currentIndex < exhibitsData.length - 1) {
+                currentIndex++;
+            } else {
+                currentIndex = 0; // Зациклення
+            }
+            updateGalleryStates();
+            updateActiveDetails();
+        }
+
+        // Крок назад по галереї
+        function walkBackwards() {
+            if (currentIndex > 0) {
+                currentIndex--;
+            } else {
+                currentIndex = exhibitsData.length - 1; // Повернення до останнього
+            }
+            updateGalleryStates();
+            updateActiveDetails();
+        }
+
+        // Перехід на конкретний експонат за допомогою мапи зали
+        function jumpToExhibit(index) {
+            currentIndex = index;
+            updateGalleryStates();
+            updateActiveDetails();
+        }
+
+        // Оновлення візуальних 3D станів карток у галереї
+        function updateGalleryStates() {
+            exhibitsData.forEach((exhibit) => {
+                const card = document.getElementById(`exhibit-${exhibit.id}`);
+                if (!card) return;
+
+                card.className = "exhibit-card absolute w-[85%] md:w-[60%] max-w-[550px] h-[300px] md:h-[400px] rounded-xl border-4 border-black shadow-2xl p-6 flex flex-col justify-between transition-all duration-700 bg-gradient-to-br " + exhibit.themeColor;
+
+                if (exhibit.id === currentIndex) {
+                    card.classList.add('exhibit-active');
+                } else if (exhibit.id === currentIndex - 1 || (currentIndex === 0 && exhibit.id === exhibitsData.length - 1)) {
+                    card.classList.add('exhibit-left');
+                } else if (exhibit.id === currentIndex + 1 || (currentIndex === exhibitsData.length - 1 && exhibit.id === 0)) {
+                    card.classList.add('exhibit-right');
+                } else {
+                    card.classList.add('exhibit-hidden');
+                }
+            });
+        }
+
+        // Оновлення великої детальної панелі для виділеного експонату
+        function updateActiveDetails() {
+            const data = exhibitsData[currentIndex];
+            const panel = document.getElementById('exhibit-details-panel');
+            
+            // Створення заповнювача або відображення зображення (якщо посилання з Drive)
+            let mediaHtml = '';
+            if (data.isVideo) {
+                // Прев'ю для відео
+                mediaHtml = `
+                    <div class="w-full h-48 md:h-64 bg-slate-900 rounded-lg flex flex-col items-center justify-center text-white border-2 border-black relative overflow-hidden">
+                        <i class="fa-solid fa-circle-play text-6xl text-yellow-400 animate-pulse mb-3"></i>
+                        <span class="font-extrabold text-lg text-center px-4">ВІДЕОКОМПОЗИЦІЯ</span>
+                        <p class="text-xs text-gray-300 mt-2 px-6 text-center">Натисніть кнопку нижче, щоб відкрити та переглянути відеопрезентацію на Google Drive.</p>
+                    </div>
+                `;
+            } else {
+                // Виставкова картина з резервним завантажувачем зображення
+                const directImgUrl = `https://lh3.googleusercontent.com/d/${data.imgId}`;
+                mediaHtml = `
+                    <div class="w-full h-48 md:h-64 bg-yellow-50 rounded-lg flex items-center justify-center border-2 border-black relative overflow-hidden">
+                        <img src="${directImgUrl}" 
+                             alt="Творча робота: ${data.title} - Автор: ${data.author}" 
+                             class="w-full h-full object-contain"
+                             onerror="handleImageError(this, '${data.title}')">
+                    </div>
+                `;
+            }
+
+            // Визначення кольорів тексту залежно від поточної теми
+            const textColorClass = currentTheme === 'dark' ? 'text-white' : 'text-black';
+            const subTextColorClass = currentTheme === 'dark' ? 'text-gray-300' : 'text-gray-700';
+            const badgeBgClass = currentTheme === 'dark' ? 'bg-zinc-700 text-white' : 'bg-black text-white';
+
+            panel.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                    <!-- Ліва медіа-частина -->
+                    <div class="lg:col-span-5 flex flex-col gap-4">
+                        ${mediaHtml}
+                        
+                        <!-- Велика інтерактивна безбар'єрна кнопка відкриття на Drive -->
+                        <a href="${data.driveUrl}" target="_blank" rel="noopener noreferrer" 
+                           class="w-full text-center py-3 bg-black text-yellow-400 hover:bg-yellow-400 hover:text-black font-black text-lg md:text-xl rounded-xl border-4 border-black shadow-lg transition-all flex items-center justify-center gap-2"
+                           title="Відкрити оригінал у новому вікні Google Drive">
+                            <i class="fa-solid fa-up-right-from-square"></i>
+                            <span>ВІДКРИТИ ОРИГІНАЛ НА DRIVE</span>
+                        </a>
+                    </div>
+                    
+                    <!-- Права описова частина -->
+                    <div class="lg:col-span-7 flex flex-col justify-between h-full ${textColorClass}">
+                        <div>
+                            <div class="flex items-center gap-3 mb-2 flex-wrap">
+                                <span class="${badgeBgClass} px-3 py-1 text-sm font-extrabold uppercase tracking-wide rounded">
+                                    Експонат ${currentIndex + 1} з ${exhibitsData.length}
+                                </span>
+                                <span class="text-sm font-bold bg-amber-100 text-black px-3 py-1 rounded">
+                                    Донеччина / ВПО
+                                </span>
+                            </div>
+                            <h3 class="text-2xl md:text-4xl font-black mb-3">${data.title}</h3>
+                            <p class="text-xl font-extrabold mb-2 flex items-center gap-2">
+                                <i class="fa-solid fa-paint-brush"></i> Автор: ${data.author}
+                            </p>
+                            <p class="text-base font-bold mb-4 p-3 rounded-lg border-l-4 border-black bg-opacity-20 ${currentTheme === 'dark' ? 'bg-white/10 text-gray-200 border-yellow-400' : 'bg-gray-100 text-gray-800 border-black'}">
+                                ${data.details}
+                            </p>
+                            <p class="text-lg md:text-xl leading-relaxed">
+                                ${data.desc}
+                            </p>
+                        </div>
+
+                        <!-- Мапа прогулянки (індикатор прогресу) -->
+                        <div class="mt-8 border-t-2 border-black/10 pt-4">
+                            <p class="text-xs font-black uppercase mb-2 ${subTextColorClass}">План виставкової зали (Натисніть для швидкого переміщення):</p>
+                            <div class="flex flex-wrap gap-2">
+                                ${exhibitsData.map((ex, idx) => `
+                                    <button onclick="jumpToExhibit(${idx})" 
+                                            class="w-10 h-10 font-bold text-sm rounded-lg border-2 border-black flex items-center justify-center transition-all ${idx === currentIndex ? 'bg-black text-yellow-400 scale-110 shadow-md' : 'bg-white text-black hover:bg-yellow-200'}"
+                                            aria-label="Перейти до експонату ${idx + 1}">
+                                        ${idx + 1}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Рендеринг карток 3D галереї при першому запуску
+        function render3DGallery() {
+            const container = document.getElementById('gallery-container');
+            container.innerHTML = '';
+            
+            exhibitsData.forEach((exhibit) => {
+                const card = document.createElement('div');
+                card.id = `exhibit-${exhibit.id}`;
+                
+                // Визначаємо стартовий клас залежно від позиції
+                let posClass = 'exhibit-hidden';
+                if (exhibit.id === currentIndex) posClass = 'exhibit-active';
+                else if (exhibit.id === currentIndex + 1) posClass = 'exhibit-right';
+                else if (exhibit.id === exhibitsData.length - 1) posClass = 'exhibit-left';
+
+                card.className = `exhibit-card absolute w-[85%] md:w-[60%] max-w-[550px] h-[300px] md:h-[400px] rounded-xl border-4 border-black shadow-2xl p-6 flex flex-col justify-between transition-all duration-700 bg-gradient-to-br ${exhibit.themeColor} ${posClass}`;
+
+                // Контент картини у 3D залі
+                card.innerHTML = `
+                    <div class="flex flex-col justify-between h-full text-black">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs md:text-sm font-black uppercase tracking-widest bg-black text-white px-2.5 py-1 rounded">
+                                Експонат #${exhibit.id + 1}
+                            </span>
+                            <span class="text-lg md:text-2xl"><i class="fa-solid fa-palette text-black/40"></i></span>
+                        </div>
+                        
+                        <div class="my-auto text-center py-4">
+                            <h3 class="text-2xl md:text-3xl font-black text-black leading-tight uppercase tracking-tight mb-2">${exhibit.title}</h3>
+                            <p class="text-base md:text-xl font-bold text-black/80">Автор: ${exhibit.author}</p>
+                        </div>
+                        
+                        <div class="flex justify-between items-center border-t border-black/10 pt-3">
+                            <span class="text-xs font-black uppercase tracking-wider text-black/60">Клікніть знизу для опису</span>
+                            <span class="text-xs font-black uppercase bg-white px-2 py-1 rounded border border-black text-black">Перегляд</span>
+                        </div>
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+
+        // Рендеринг плоского безбар'єрного каталогу для легкого зчитування та лінійного перегляду
+        function renderCatalogList() {
+            const container = document.getElementById('catalog-list-container');
+            container.innerHTML = '';
+
+            exhibitsData.forEach((exhibit) => {
+                const directImgUrl = `https://lh3.googleusercontent.com/d/${exhibit.imgId}`;
+                let mediaHtml = '';
+
+                if (exhibit.isVideo) {
+                    mediaHtml = `
+                        <div class="w-full md:w-80 h-48 bg-slate-900 rounded-xl flex flex-col items-center justify-center text-white border-4 border-black relative shrink-0">
+                            <i class="fa-solid fa-video text-5xl text-yellow-400 mb-2"></i>
+                            <span class="font-bold text-base">Відеопрезентація</span>
+                        </div>
+                    `;
+                } else {
+                    mediaHtml = `
+                        <div class="w-full md:w-80 h-48 bg-white rounded-xl flex items-center justify-center border-4 border-black overflow-hidden shrink-0">
+                            <img src="${directImgUrl}" 
+                                 alt="Художня робота ${exhibit.title}" 
+                                 class="w-full h-full object-contain"
+                                 onerror="handleImageError(this, '${exhibit.title}')">
+                        </div>
+                    `;
+                }
+
+                const item = document.createElement('article');
+                item.className = "catalog-item bg-white border-4 border-black p-6 rounded-2xl shadow-lg flex flex-col md:flex-row gap-6 items-center hover:shadow-2xl transition-all";
+                item.innerHTML = `
+                    ${mediaHtml}
+                    <div class="flex-grow space-y-3 w-full">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="bg-black text-white text-xs font-black px-2.5 py-1 rounded uppercase">Експонат ${exhibit.id + 1}</span>
+                        </div>
+                        <h3 class="text-2xl md:text-3xl font-black">${exhibit.title}</h3>
+                        <p class="text-lg md:text-xl font-extrabold"><i class="fa-solid fa-user-pen"></i> Автор: ${exhibit.author}</p>
+                        <p class="text-sm font-bold p-2 rounded border-l-4 border-yellow-500 details-bg bg-amber-50 text-gray-700">${exhibit.details}</p>
+                        <p class="text-base leading-relaxed description-text text-black/90">${exhibit.desc}</p>
+                        <div class="pt-2">
+                            <a href="${exhibit.driveUrl}" target="_blank" rel="noopener noreferrer" 
+                               class="inline-flex items-center gap-2 bg-yellow-400 hover:bg-black hover:text-[#FDF6E2] text-black font-black px-6 py-2 rounded-xl border-2 border-black transition-colors"
+                               title="Перейти на Google Drive">
+                                <i class="fa-solid fa-circle-arrow-down"></i> <span>Переглянути оригінал у повному розмірі</span>
+                            </a>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        // Обробник помилки завантаження зображення з Drive (резервне завантаження стилізованої ілюстрації)
+        function handleImageError(imgElement, title) {
+            const parent = imgElement.parentElement;
+            if (parent) {
+                parent.innerHTML = `
+                    <div class="w-full h-full bg-gradient-to-tr from-amber-50 to-yellow-100 flex flex-col items-center justify-center text-center p-4">
+                        <i class="fa-solid fa-palette text-5xl text-black/50 mb-2"></i>
+                        <span class="text-xs font-black text-gray-600 uppercase">Картина налаштована</span>
+                        <p class="text-xs font-bold text-gray-800 mt-1 line-clamp-2">${title}</p>
+                        <span class="text-[10px] bg-black text-white px-2 py-0.5 rounded mt-2">Оригінал доступний по кнопці нижче</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Керування доступністю: Розмір шрифту
+        function changeFontSize(size) {
+            const root = document.getElementById('body-root');
+            // Скидання попередніх класів
+            root.classList.remove('text-lg', 'text-xl', 'text-2xl');
+            
+            if (size === 'large') {
+                root.classList.add('text-lg');
+                updatePanelSizeClasses('lg');
+            } else if (size === 'xlarge') {
+                root.classList.add('text-xl');
+                updatePanelSizeClasses('xl');
+            } else {
+                updatePanelSizeClasses('normal');
+            }
+        }
+
+        function updatePanelSizeClasses(mode) {
+            const paragraphs = document.querySelectorAll('p, a, span, button, h1, h2, h3, h4');
+            paragraphs.forEach(el => {
+                if (mode === 'xl') {
+                    if (el.tagName === 'P') el.style.fontSize = '24px';
+                    if (el.tagName === 'H3') el.style.fontSize = '36px';
+                    if (el.tagName === 'H2') el.style.fontSize = '44px';
+                } else if (mode === 'lg') {
+                    if (el.tagName === 'P') el.style.fontSize = '20px';
+                    if (el.tagName === 'H3') el.style.fontSize = '30px';
+                    if (el.tagName === 'H2') el.style.fontSize = '38px';
+                } else {
+                    el.style.fontSize = ''; // повернення до стандартних стилів Tailwind
+                }
+            });
+        }
+
+        // Керування доступністю: Тема контрастності
+        function applyContrast(theme) {
+            currentTheme = theme;
+            const body = document.getElementById('body-root');
+            const intro = document.getElementById('intro-section');
+            const introSlogan = document.getElementById('intro-slogan');
+            const activePanel = document.getElementById('exhibit-details-panel');
+            const walkBanner = document.getElementById('walk-info-banner');
+            const listBanner = document.getElementById('list-info-banner');
+            const catalogItems = document.querySelectorAll('.catalog-item');
+
+            // 1. Очищуємо всі попередні класи тем та кольорів з body
+            body.className = "min-h-full flex flex-col selection:bg-black selection:text-[#FDF6E2]";
+            body.style.backgroundColor = '';
+
+            if (theme === 'high') {
+                // Ультраконтрастна чорно-жовта тема
+                body.style.backgroundColor = '#facc15'; // Yellow 400
+                body.classList.add('text-black');
+
+                // Налаштування вступної частини
+                if (intro) {
+                    intro.className = "mb-10 bg-[#facc15] text-black border-4 border-black p-6 md:p-10 rounded-2xl shadow-xl relative overflow-hidden";
+                    introSlogan.className = "text-xl md:text-2xl font-black border-y-4 md:border-y-0 md:border-l-8 border-black pl-4 py-2 my-4 bg-black text-yellow-400 text-center";
+                }
+
+                // Налаштування банерів навігації
+                if (walkBanner) walkBanner.className = "bg-black text-yellow-400 p-4 rounded-xl flex flex-wrap justify-between items-center gap-4 border border-black";
+                if (listBanner) listBanner.className = "bg-black text-yellow-400 p-4 rounded-xl flex items-center justify-between border border-black";
+
+                // Налаштування карток у списку (каталогу)
+                catalogItems.forEach(item => {
+                    item.className = "catalog-item bg-[#facc15] text-black border-4 border-black p-6 rounded-2xl shadow-lg flex flex-col md:flex-row gap-6 items-center hover:shadow-2xl transition-all";
+                    const detailsBg = item.querySelector('.details-bg');
+                    if (detailsBg) detailsBg.className = "details-bg text-sm font-bold p-2 rounded border-l-4 border-black bg-black text-yellow-400";
+                    const descText = item.querySelector('.description-text');
+                    if (descText) descText.className = "description-text text-base leading-relaxed text-black font-bold";
+                });
+
+            } else if (theme === 'dark') {
+                // Темна контрастна тема
+                body.style.backgroundColor = '#18181b'; // Zinc 900
+                body.classList.add('text-white');
+
+                // Налаштування вступної частини
+                if (intro) {
+                    intro.className = "mb-10 bg-[#27272a] text-white border-4 border-white p-6 md:p-10 rounded-2xl shadow-xl relative overflow-hidden";
+                    introSlogan.className = "text-xl md:text-2xl font-black border-y-4 md:border-y-0 md:border-l-8 border-yellow-400 pl-4 py-2 my-4 bg-zinc-900 text-yellow-400 text-center";
+                }
+
+                // Налаштування банерів навігації
+                if (walkBanner) walkBanner.className = "bg-zinc-800 text-white p-4 rounded-xl flex flex-wrap justify-between items-center gap-4 border border-zinc-700";
+                if (listBanner) listBanner.className = "bg-zinc-800 text-white p-4 rounded-xl flex items-center justify-between border border-zinc-700";
+
+                // Налаштування карток у списку (каталогу)
+                catalogItems.forEach(item => {
+                    item.className = "catalog-item bg-[#27272a] text-white border-4 border-white p-6 rounded-2xl shadow-lg flex flex-col md:flex-row gap-6 items-center hover:shadow-2xl transition-all";
+                    const detailsBg = item.querySelector('.details-bg');
+                    if (detailsBg) detailsBg.className = "details-bg text-sm font-bold p-2 rounded border-l-4 border-yellow-400 bg-zinc-900 text-gray-200";
+                    const descText = item.querySelector('.description-text');
+                    if (descText) descText.className = "description-text text-base leading-relaxed text-gray-300";
+                });
+
+            } else {
+                // Приглушений приємний жовтий (дефолтний комфортний режим)
+                body.style.backgroundColor = '#FDF6E2';
+                body.classList.add('text-black');
+
+                // Налаштування вступної частини
+                if (intro) {
+                    intro.className = "mb-10 bg-white text-black border-4 border-black p-6 md:p-10 rounded-2xl shadow-xl relative overflow-hidden";
+                    introSlogan.className = "text-xl md:text-2xl font-black border-y-4 md:border-y-0 md:border-l-8 border-black pl-4 py-2 my-4 bg-yellow-50 text-black text-center";
+                }
+
+                // Налаштування банерів навігації
+                if (walkBanner) walkBanner.className = "bg-black/5 text-black p-4 rounded-xl flex flex-wrap justify-between items-center gap-4 border border-black/10";
+                if (listBanner) listBanner.className = "bg-black/5 text-black p-4 rounded-xl flex items-center justify-between border border-black/10";
+
+                // Налаштування карток у списку (каталогу)
+                catalogItems.forEach(item => {
+                    item.className = "catalog-item bg-white text-black border-4 border-black p-6 rounded-2xl shadow-lg flex flex-col md:flex-row gap-6 items-center hover:shadow-2xl transition-all";
+                    const detailsBg = item.querySelector('.details-bg');
+                    if (detailsBg) detailsBg.className = "details-bg text-sm font-bold p-2 rounded border-l-4 border-yellow-500 bg-amber-50 text-gray-700";
+                    const descText = item.querySelector('.description-text');
+                    if (descText) descText.className = "description-text text-base leading-relaxed text-black/90";
+                });
+            }
+
+            // Оновлюємо стилі активної панелі експонату
+            if (activePanel) {
+                if (theme === 'dark') {
+                    activePanel.className = "bg-[#27272a] text-white border-4 border-white p-6 md:p-8 rounded-2xl shadow-xl transition-all duration-300";
+                } else if (theme === 'high') {
+                    activePanel.className = "bg-[#facc15] text-black border-4 border-black p-6 md:p-8 rounded-2xl shadow-xl transition-all duration-300";
+                } else {
+                    activePanel.className = "bg-white text-black border-4 border-black p-6 md:p-8 rounded-2xl shadow-xl transition-all duration-300";
+                }
+            }
+
+            // Перерендеримо поточний активний опис, щоб оновити кольори вкладених бейджів і посилань
+            updateActiveDetails();
+        }
+    </script>
+</body>
+</html>
